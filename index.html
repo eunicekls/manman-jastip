@@ -245,7 +245,7 @@ a.lnk{color:var(--accent);font-weight:700;text-decoration:none;white-space:nowra
 <div class="toast" id="toast" hidden></div>
 
 <script>
-const SUP0=["U+ (jam tangan)","Boots (Beijing Lu belakang)"];
+const SUP0=["U+ (jam tangan)","Boots (Beijing Lu belakang)","Vivaia KW","Puffer + Coat (Fidel)"];
 function supList(){const m=new Map();SUP0.concat(st.orders.map(o=>o.sup),(st.products||[]).map(p=>p.sup)).forEach(x=>{x=(x||"").trim();if(x&&!m.has(x.toLowerCase()))m.set(x.toLowerCase(),x)});return[...m.values()]}
 function fillSups(){const d=document.getElementById("sups");if(d)d.innerHTML=supList().map(c=>`<option value="${esc(c)}">`).join("")}
 function moreSum(){const parts=[];if($("o_link").value.trim())parts.push("ada link");if(+$("o_status").value)parts.push(STAT[+$("o_status").value]);if(+$("o_dir").value)parts.push("JKT→GZ");if(+$("o_nobag").value)parts.push("bagasi ga ditagih");$("oMoreSum").textContent="▸ Lainnya (link, tanggal, status, bagasi)"+(parts.length?" · "+parts.join(" · "):"")}
