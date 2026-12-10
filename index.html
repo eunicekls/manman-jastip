@@ -50,6 +50,7 @@ button.del{color:var(--bad)}
 .spread{display:flex;justify-content:space-between;align-items:center;gap:8px}
 .list{display:grid;gap:10px}
 .item{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px 14px;display:grid;gap:6px}
+.kph{width:64px;height:64px;border-radius:10px;object-fit:cover;background:var(--sunk);flex-shrink:0;border:0;padding:0;display:flex;align-items:center;justify-content:center;font-size:22px;color:var(--muted);overflow:hidden}.kph img{width:100%;height:100%;object-fit:cover}
 .item .t{font-weight:700}.item .s{font-size:13px;color:var(--muted)}
 .num{font-variant-numeric:tabular-nums;font-weight:700;white-space:nowrap}
 .chip{border-radius:999px;padding:5px 11px;font-size:13px;font-weight:700}
@@ -89,7 +90,10 @@ a.lnk{color:var(--accent);font-weight:700;text-decoration:none;white-space:nowra
   <div class="card">
     <div class="spread" style="margin-bottom:10px"><h2 style="margin:0">Cek harga</h2>
       <label style="display:flex;align-items:center;gap:6px;font-size:14px">¥1 = Rp<input id="h_kurs" type="text" inputmode="decimal" step="any" style="width:96px;padding:8px 10px;font-size:16px;font-weight:700;text-align:right"></label></div>
-    <label style="margin-bottom:10px">Nama barang (opsional)<input id="h_name" placeholder="Contoh: Tas canvas pink"></label>
+    <div style="display:flex;gap:10px;align-items:flex-end;margin-bottom:10px">
+      <button type="button" class="kph" id="h_photoBtn" aria-label="Foto barang" style="width:72px;height:72px">📷</button>
+      <label style="flex:1">Nama barang (opsional)<input id="h_name" placeholder="Contoh: Tas canvas pink"></label></div>
+    <input type="file" id="h_photo" accept="image/*" hidden><input type="file" id="k_photo" accept="image/*" hidden>
     <label style="margin-bottom:10px">Link Taobao / PDD (opsional)<input id="h_link" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Tempel link / teks share dari app"></label>
     <div class="f3">
       <label>Harga ¥ / pcs<input id="h_cny" type="text" inputmode="decimal" placeholder="0"></label>
@@ -306,17 +310,26 @@ function renderHarga(){renderKatalog();if(document.activeElement!==$("h_kurs"))$
 ["h_cny","h_kg","h_qty","h_fee"].forEach(id=>$(id).addEventListener("input",renderHarga));$("h_dir").addEventListener("change",renderHarga);$("h_nobag").addEventListener("change",renderHarga);function hMoreSum(){$("h_moreSum").textContent="▸ Bagasi: "+(+$("h_dir").value?"JKT→GZ":"GZ→JKT")+(+$("h_nobag").value?" · ga ditagih":" · ditagih")}["h_dir","h_nobag"].forEach(id=>$(id).addEventListener("change",hMoreSum));hMoreSum();fillSups();
 $("h_kurs").addEventListener("input",()=>{const v=+$("h_kurs").value;if(v>0){S().kurs=v;save();$("sub").textContent="Guangzhou · ¥1 = "+rp(v);renderHarga()}});
 $("h_toOrder").onclick=()=>{const q=+$("h_qty").value||1,hf=$("h_fee").value;openForm(null,{item:$("h_name").value.trim(),sup:$("h_sup").value.trim(),qty:q,cny:$("h_cny").value,kg:(+$("h_kg").value||0)*q||"",fee:hf===""?"":(+hf||0)*q,dir:+$("h_dir").value||0,link:cleanLink($("h_link").value),noBag:+$("h_nobag").value||0})};
+/* ---- foto katalog: dikecilin jadi JPEG kecil biar ringan & ikut sync ---- */
+let hPhoto="",kPhotoId=null;
+function shrinkImg(file,max=420,q=.72){return new Promise((ok,no)=>{const u=URL.createObjectURL(file),im=new Image();im.onload=()=>{const r=Math.min(1,max/Math.max(im.width,im.height)),c=document.createElement("canvas");c.width=Math.round(im.width*r);c.height=Math.round(im.height*r);c.getContext("2d").drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);ok(c.toDataURL("image/jpeg",q))};im.onerror=()=>{URL.revokeObjectURL(u);no()};im.src=u})}
+function hPhotoUI(){$("h_photoBtn").innerHTML=hPhoto?`<img src="${hPhoto}" alt="">`:"📷"}
+$("h_photoBtn").onclick=()=>$("h_photo").click();
+$("h_photo").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;try{hPhoto=await shrinkImg(f);hPhotoUI()}catch(_){toast("Foto gagal dibaca")}};
+$("k_photo").onchange=async e=>{const f=e.target.files[0];e.target.value="";const p=(st.products||[]).find(x=>x.id===kPhotoId);if(!f||!p)return;try{p.photo=await shrinkImg(f);p.updated=Date.now();save();renderKatalog();toast("Foto disimpan")}catch(_){toast("Foto gagal dibaca")}};
+const photoOf=pid=>{const p=pid&&(st.products||[]).find(x=>x.id===pid);return p&&p.photo||""};
 function renderKatalog(){const ps=st.products||[];$("k_count").textContent=ps.length?ps.length+" barang":"";
   if(!ps.length){$("k_list").innerHTML=`<div class="empty" style="padding:12px">Belum ada. Isi nama barang + harga di atas, lalu tekan <b>Simpan ke katalog</b>.</div>`;return}
   $("k_list").innerHTML=[...ps].sort((a,b)=>a.name.localeCompare(b.name)).map(p=>{const pr=price(1,p.cny,p.kg,null,p.fee==null||p.fee===""?null:p.fee,p.dir,p.noBag),sold=st.orders.filter(o=>o.pid===p.id).reduce((a,o)=>a+(+o.qty||0),0);
-    return `<div class="item"><div class="spread"><span class="t">${esc(p.name)}</span><span class="num">${rp(pr.total)}</span></div>
+    return `<div class="item" style="grid-template-columns:auto 1fr;column-gap:12px"><button type="button" class="kph" data-kphoto="${p.id}" aria-label="Ganti foto" style="grid-row:span 2">${p.photo?`<img src="${p.photo}" alt="">`:"📷"}</button><div class="spread"><span class="t">${esc(p.name)}</span><span class="num">${rp(pr.total)}</span></div>
     <div class="spread"><span class="s" style="min-width:0">${p.sup?`🏪 ${esc(p.sup)} · `:""}¥${num(p.cny)} · ${num(p.kg)} kg/pcs${p.fee!=null&&p.fee!==""?` · fee ${rp(p.fee)}`:""}${+p.dir===1?" · JKT→GZ":""}${+p.noBag?" · bagasi ga ditagih":""}${p.link&&linkA(p.link)?" · "+linkA(p.link,"Link ↗"):""}${sold?` · <b>${num(sold)} pcs dipesan</b>`:""}</span>
     <span class="row" style="flex-wrap:nowrap;flex-shrink:0"><button class="sm del" data-kdel="${p.id}">Hapus</button><button class="sm pri" data-kord="${p.id}">+ Order</button></span></div></div>`}).join("")}
 $("h_toCat").onclick=()=>{const name=$("h_name").value.trim(),cny=+$("h_cny").value||0;if(!name){toast("Isi nama barang dulu");$("h_name").focus();return}if(!cny&&!(+$("h_kg").value>0)){toast("Isi harga ¥ dulu");return}
   st.products=st.products||[];const ex=st.products.find(p=>p.name.toLowerCase()===name.toLowerCase());const kg=+$("h_kg").value||0,fee=$("h_fee").value===""?null:(+$("h_fee").value||0),dir=+$("h_dir").value||0,link=cleanLink($("h_link").value),noBag=+$("h_nobag").value||0,sup=$("h_sup").value.trim();
-  if(ex)Object.assign(ex,{name,cny,kg,fee,dir,link,noBag,sup,updated:Date.now()});else st.products.push({id:"p"+Date.now().toString(36)+Math.random().toString(36).slice(2,5),name,cny,kg,fee,dir,link,noBag,sup,created:Date.now(),updated:Date.now()});
-  save();renderKatalog();toast(ex?"Katalog diperbarui":"Masuk katalog")};
-$("k_list").onclick=e=>{const o=e.target.closest("[data-kord]"),d=e.target.closest("[data-kdel]");
+  if(ex)Object.assign(ex,{name,cny,kg,fee,dir,link,noBag,sup,...(hPhoto?{photo:hPhoto}:{}),updated:Date.now()});else st.products.push({id:"p"+Date.now().toString(36)+Math.random().toString(36).slice(2,5),name,cny,kg,fee,dir,link,noBag,sup,photo:hPhoto,created:Date.now(),updated:Date.now()});
+  hPhoto="";hPhotoUI();save();renderKatalog();toast(ex?"Katalog diperbarui":"Masuk katalog")};
+$("k_list").onclick=e=>{const o=e.target.closest("[data-kord]"),d=e.target.closest("[data-kdel]"),ph=e.target.closest("[data-kphoto]");
+  if(ph){kPhotoId=ph.dataset.kphoto;$("k_photo").click();return}
   if(o){const p=st.products.find(x=>x.id===o.dataset.kord);openForm(null,{item:p.name,sup:p.sup||"",qty:1,cny:p.cny,kg:p.kg||"",fee:p.fee==null?"":p.fee,dir:+p.dir||0,link:p.link||"",noBag:+p.noBag||0,pid:p.id})}
   if(d)arm(d,"Hapus",()=>{st.products=st.products.filter(x=>x.id!==d.dataset.kdel);save();renderKatalog();toast("Dihapus dari katalog")})};
 
@@ -326,7 +339,8 @@ function renderOrders(){
   const list=st.orders.filter(o=>(filter<0||(+o.status||0)===filter)&&(!q||(o.customer+" "+o.item+" "+(o.sup||"")).toLowerCase().includes(q))).sort((a,b)=>(b.date||"").localeCompare(a.date||"")||b.created-a.created);
   if(!st.orders.length){$("o_list").innerHTML=`<div class="empty">Belum ada order.<br>Tekan <b>+</b> untuk tambah order pertama.</div>`;return}
   $("o_list").innerHTML=list.map(o=>{const p=priceO(o),s=+o.status||0;
-    return `<div class="item" data-id="${o.id}"><div class="spread"><span class="t">${esc(o.customer)}</span><span class="num">${PAYB(o)}${rp(p.total)}</span></div>
+    const ph=photoOf(o.pid);
+    return `<div class="item" data-id="${o.id}"><div class="spread"><span class="t" style="display:flex;align-items:center;gap:8px;min-width:0">${ph?`<img src="${ph}" alt="" style="width:40px;height:40px;border-radius:8px;object-fit:cover;flex-shrink:0">`:""}${esc(o.customer)}</span><span class="num">${PAYB(o)}${rp(p.total)}</span></div>
     <div class="s">${+o.dir===1?"<b>JKT→GZ</b> · ":""}${esc(o.item)}${o.sup?` · <b>🏪 ${esc(o.sup)}</b>`:""} · ${num(o.qty)} × ¥${num(o.cny)}${+o.kg?` · ${num(o.kg)} kg${+o.noBag?" (ga ditagih)":""}`:""} · kurs ${num(o.kurs||S().kurs)} · ${p.manual?"fee "+rp(p.fee):`<b style="color:#c2410c">fee otomatis ${rp(p.fee)}</b>`}${o.note?" · "+esc(o.note):""}${o.by!=null&&S().members[o.by]?` · dicatat ${esc(S().members[o.by])}`:""}</div>
     <div class="spread"><button class="chip s${s}" data-adv="${o.id}">${STAT[s]} ›</button><span class="row" style="flex-wrap:nowrap">${linkA(o.link)}<button class="sm" data-edit="${o.id}">Ubah</button></span></div></div>`}).join("")||`<div class="empty">Tidak ada yang cocok.</div>`}
 $("o_seg").onclick=e=>{const b=e.target.closest("button");if(b){filter=+b.dataset.f;renderOrders()}};
